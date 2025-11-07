@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kayıp Tapınaktan Kaçış</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            touch-action: none;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            overflow: hidden;
+            user-select: none;
+        }
+
+        #gameContainer {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #canvas {
+            display: block;
+            background: linear-gradient(180deg, #2c1810 0%, #1a0f08 100%);
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            border: 3px solid #8b6914;
+            box-shadow: 0 0 30px rgba(139, 105, 20, 0.5);
+        }
+
+        #startScreen, #gameOverScreen, #characterSelect {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95);
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            color: #ffd700;
+            border: 3px solid #8b6914;
+            max-width: 90%;
+            z-index: 100;
+        }
+
+        h1 {
+            font-size: clamp(24px, 5vw, 48px);
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px #ffd700;
+        }
+
+        .story {
+            font-size: clamp(12px, 2.5vw, 16px);
+            line-height: 1.6;
+            margin-bottom: 30px;
+            color: #ffeb99;
+        }
+
+        button {
+            background: linear-gradient(135deg, #8b6914 0%, #ffd700 100%);
+            border: none;
+            padding: 15px 40px;
+            font-size: clamp(14px, 3vw, 20px);
+            font-weight: bold;
+            color: #1a0f08;
+            border-radius: 10px;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s;
+            box-shadow: 0 5px 15px rgba(255, 215, 0, 0.3);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 20px rgba(255, 215, 0, 0.5);
+        }
+
+        .character-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 20px;
+            margin: 30px 0;
+        }
+
+        .character-card {
+            background: rgba(139, 105, 20, 0.3);
+            padding: 20px;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+
+        .character-card:hover, .character-card.selected {
+            border-color: #ffd700;
+            background: rgba(255, 215, 0, 0.2);
+            transform: scale(1.05);
+        }
+
+        .character-icon {
+            font-size: 60px;
+            margin-bottom: 10px;
+        }
+
+        #hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            color: #ffd700;
+            font-size: clamp(14px, 3vw, 20px);
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+            z-index: 50;
+        }
+
+        .hud-item {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 20px;
+            border-radius: 10px;
+            border: 2px solid #8b6914;
+        }
+
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 20px;
+            z-index: 50;
+        }
+
+        .control-btn {
+            width: 70px;
+            height: 70px;
+            background: rgba(139, 105, 20, 0.8);
+            border: 3px solid #ffd700;
+            border-radius: 50%;
+            font-size: 30px;
+            color: #ffd700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .control-btn:active {
+            transform: scale(0.9);
+            background: rgba(255, 215, 0, 0.8);
+        }
+
+        @media (max-width: 768px) {
+            #controls {
+                bottom: 10px;
+                gap: 10px;
+            }
+            .control-btn {
+                width: 60px;
+                height: 60px;
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="canvas"></canvas>
+        
+        <div id="hud" style="display: none;">
+            <div class="hud-item">💰 Altın: <span id="goldCount">0</span></div>
+            <div class="hud-item">🏃 Mesafe: <span id="distance">0</span>m</div>
+            <div class="hud-item">❤️ Can: <span id="health">3</span></div>
+        </div>
+
+        <div id="characterSelect">
+            <h1>🏛️ KARAKTER SEÇ</h1>
+            <div class="character-grid">
+                <div class="character-card" data-character="arkeolog">
+                    <div class="character-icon">👨‍🔬</div>
+                    <h3>Arkeolog</h3>
+                    <p style="font-size: 14px; color: #ffeb99;">Deneyimli ve bilgili</p>
+                </div>
+                <div class="character-card" data-character="defineci">
+                    <div class="character-icon">🏴‍☠️</div>
+                    <h3>Defineci</h3>
+                    <p style="font-size: 14px; color: #ffeb99;">Hızlı ve çevik</p>
+                </div>
+                <div class="character-card" data-character="gezgin">
+                    <div class="character-icon">🧳</div>
+                    <h3>Gezgin</h3>
+                    <p style="font-size: 14px; color: #ffeb99;">Dayanıklı ve güçlü</p>
+                </div>
+            </div>
+            <button id="startFromSelect" disabled>OYUNA BAŞLA</button>
+        </div>
+
+        <div id="startScreen" style="display: none;">
+            <h1>🏛️ KAYIP TAPINAKTAN KAÇIŞ</h1>
+            <div class="story">
+                Antik bir uygarlığın tapınağında "Zaman Taşı" adlı efsanevi bir artefaktı çaldın!<br>
+                Taşın koruyucusu olan lanetli heykeller canlandı...<br><br>
+                ⚠️ LANETLİ HEYKELLERİN ELİNE DÜŞMEDEN KAÇMALISIN! ⚠️<br><br>
+                🎯 Yolda altınları topla, engelleri aş ve hayatta kal!
+            </div>
+            <button id="startButton">KAÇIŞA BAŞLA!</button>
+        </div>
+
+        <div id="gameOverScreen" style="display: none;">
+            <h1>⚰️ YAKALANDIN!</h1>
+            <div class="story">
+                <p id="finalStats"></p>
+            </div>
+            <button id="restartButton">TEKRAR DENE</button>
+            <button id="changeCharacter">KARAKTER DEĞİŞTİR</button>
+        </div>
+
+        <div id="controls" style="display: none;">
+            <div class="control-btn" id="leftBtn">←</div>
+            <div class="control-btn" id="jumpBtn">↑</div>
+            <div class="control-btn" id="rightBtn">→</div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Responsive canvas
+        function resizeCanvas() {
+            const maxWidth = 800;
+            const maxHeight = 600;
+            const windowRatio = window.innerWidth / window.innerHeight;
+            const gameRatio = maxWidth / maxHeight;
+            
+            if (windowRatio > gameRatio) {
+                canvas.height = Math.min(maxHeight, window.innerHeight - 40);
+                canvas.width = canvas.height * gameRatio;
+            } else {
+                canvas.width = Math.min(maxWidth, window.innerWidth - 40);
+                canvas.height = canvas.width / gameRatio;
+            }
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // Oyun değişkenleri
+        let gameState = 'characterSelect';
+        let selectedCharacter = null;
+        let player, obstacles, coins, spikes, snakes, particles;
+        let score, distance, gameSpeed, health;
+        let keys = {};
+        let lastObstacleTime = 0;
+        let lastCoinTime = 0;
+
+        // Karakter özellikleri
+        const characters = {
+            arkeolog: { icon: '👨‍🔬', speed: 5, jump: 12, health: 3 },
+            defineci: { icon: '🏴‍☠️', speed: 7, jump: 14, health: 2 },
+            gezgin: { icon: '🧳', speed: 4, jump: 11, health: 4 }
+        };
+
+        // Karakter seçimi
+        document.querySelectorAll('.character-card').forEach(card => {
+            card.addEventListener('click', function() {
+                document.querySelectorAll('.character-card').forEach(c => c.classList.remove('selected'));
+                this.classList.add('selected');
+                selectedCharacter = this.dataset.character;
+                document.getElementById('startFromSelect').disabled = false;
+            });
+        });
+
+        document.getElementById('startFromSelect').addEventListener('click', () => {
+            document.getElementById('characterSelect').style.display = 'none';
+            document.getElementById('startScreen').style.display = 'block';
+        });
+
+        document.getElementById('startButton').addEventListener('click', startGame);
+        document.getElementById('restartButton').addEventListener('click', startGame);
+        document.getElementById('changeCharacter').addEventListener('click', () => {
+            document.getElementById('gameOverScreen').style.display = 'none';
+            document.getElementById('characterSelect').style.display = 'block';
+            selectedCharacter = null;
+            document.getElementById('startFromSelect').disabled = true;
+            document.querySelectorAll('.character-card').forEach(c => c.classList.remove('selected'));
+        });
+
+        function startGame() {
+            document.getElementById('startScreen').style.display = 'none';
+            document.getElementById('gameOverScreen').style.display = 'none';
+            document.getElementById('hud').style.display = 'flex';
+            document.getElementById('controls').style.display = 'flex';
+            
+            const char = characters[selectedCharacter];
+            player = {
+                x: 100,
+                y: canvas.height - 100,
+                width: 40,
+                height: 50,
+                velocityY: 0,
+                jumping: false,
+                speed: char.speed,
+                jumpPower: char.jump,
+                icon: char.icon
+            };
+            
+            obstacles = [];
+            coins = [];
+            spikes = [];
+            snakes = [];
+            particles = [];
+            score = 0;
+            distance = 0;
+            gameSpeed = 3;
+            health = char.health;
+            lastObstacleTime = 0;
+            lastCoinTime = 0;
+            
+            updateHUD();
+            gameState = 'playing';
+            gameLoop();
+        }
+
+        function gameLoop() {
+            if (gameState !== 'playing') return;
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Tapınak zemini
+            ctx.fillStyle = '#3d2817';
+            ctx.fillRect(0, canvas.height - 50, canvas.width, 50);
+            
+            // Tapınak çizgileri
+            for (let i = 0; i < canvas.width; i += 60) {
+                ctx.fillStyle = '#2d1810';
+                ctx.fillRect(i, canvas.height - 50, 2, 50);
+            }
+            
+            // Oyuncu hareketi
+            if (keys['ArrowLeft'] || keys['left']) player.x -= player.speed;
+            if (keys['ArrowRight'] || keys['right']) player.x += player.speed;
+            if ((keys['ArrowUp'] || keys['jump']) && !player.jumping) {
+                player.velocityY = -player.jumpPower;
+                player.jumping = true;
+            }
+            
+            // Oyuncu sınırları
+            player.x = Math.max(0, Math.min(player.x, canvas.width - player.width));
+            
+            // Yerçekimi
+            player.velocityY += 0.5;
+            player.y += player.velocityY;
+            
+            if (player.y >= canvas.height - 50 - player.height) {
+                player.y = canvas.height - 50 - player.height;
+                player.velocityY = 0;
+                player.jumping = false;
+            }
+            
+            // Oyuncuyu çiz
+            ctx.font = '40px Arial';
+            ctx.fillText(player.icon, player.x, player.y + player.height);
+            
+            // Engeller oluştur (daha seyrek)
+            if (Date.now() - lastObstacleTime > 2500 / gameSpeed) {
+                const type = Math.random();
+                if (type < 0.35) {
+                    obstacles.push({
+                        x: canvas.width,
+                        y: canvas.height - 50 - 40,
+                        width: 40,
+                        height: 40,
+                        type: 'pit'
+                    });
+                } else if (type < 0.65) {
+                    spikes.push({
+                        x: canvas.width,
+                        y: canvas.height - 50 - 30,
+                        width: 30,
+                        height: 30
+                    });
+                } else {
+                    snakes.push({
+                        x: canvas.width,
+                        y: canvas.height - 50 - 35,
+                        width: 35,
+                        height: 35,
+                        offset: Math.random() * Math.PI * 2
+                    });
+                }
+                lastObstacleTime = Date.now();
+            }
+            
+            // Altınlar oluştur
+            if (Date.now() - lastCoinTime > 800) {
+                coins.push({
+                    x: canvas.width,
+                    y: Math.random() < 0.5 ? canvas.height - 150 : canvas.height - 100,
+                    width: 25,
+                    height: 25,
+                    collected: false
+                });
+                lastCoinTime = Date.now();
+            }
+            
+            // Engelleri hareket ettir ve çiz
+            obstacles.forEach((obs, i) => {
+                obs.x -= gameSpeed;
+                ctx.fillStyle = '#1a0f08';
+                ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+                ctx.strokeStyle = '#8b6914';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(obs.x, obs.y, obs.width, obs.height);
+                
+                if (obs.x + obs.width < 0) obstacles.splice(i, 1);
+                if (checkCollision(player, obs)) gameOver();
+            });
+            
+            // Mızraklar
+            spikes.forEach((spike, i) => {
+                spike.x -= gameSpeed;
+                ctx.fillStyle = '#8b4513';
+                ctx.beginPath();
+                ctx.moveTo(spike.x + spike.width / 2, spike.y);
+                ctx.lineTo(spike.x, spike.y + spike.height);
+                ctx.lineTo(spike.x + spike.width, spike.y + spike.height);
+                ctx.closePath();
+                ctx.fill();
+                
+                if (spike.x + spike.width < 0) spikes.splice(i, 1);
+                if (checkCollision(player, spike)) {
+                    health--;
+                    updateHUD();
+                    spikes.splice(i, 1);
+                    createParticles(spike.x, spike.y, '#ff0000');
+                    if (health <= 0) gameOver();
+                }
+            });
+            
+            // Yılanlar
+            snakes.forEach((snake, i) => {
+                snake.x -= gameSpeed;
+                snake.offset += 0.1;
+                const bobY = Math.sin(snake.offset) * 5;
+                ctx.font = '30px Arial';
+                ctx.fillText('🐍', snake.x, snake.y + bobY);
+                
+                if (snake.x + snake.width < 0) snakes.splice(i, 1);
+                if (checkCollision(player, { x: snake.x, y: snake.y + bobY - 30, width: snake.width, height: snake.height })) {
+                    health--;
+                    updateHUD();
+                    snakes.splice(i, 1);
+                    createParticles(snake.x, snake.y, '#00ff00');
+                    if (health <= 0) gameOver();
+                }
+            });
+            
+            // Altınlar
+            coins.forEach((coin, i) => {
+                coin.x -= gameSpeed;
+                ctx.font = '25px Arial';
+                ctx.fillText('💰', coin.x, coin.y);
+                
+                if (coin.x + coin.width < 0) coins.splice(i, 1);
+                if (!coin.collected && checkCollision(player, coin)) {
+                    score += 10;
+                    coin.collected = true;
+                    coins.splice(i, 1);
+                    createParticles(coin.x, coin.y, '#ffd700');
+                    updateHUD();
+                }
+            });
+            
+            // Parçacıklar
+            particles.forEach((p, i) => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life--;
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life / 20;
+                ctx.fillRect(p.x, p.y, 4, 4);
+                ctx.globalAlpha = 1;
+                if (p.life <= 0) particles.splice(i, 1);
+            });
+            
+            // Mesafe ve hız artışı (daha yavaş artar)
+            distance += gameSpeed / 10;
+            if (distance % 150 < 1 && gameSpeed < 6) gameSpeed += 0.08;
+            updateHUD();
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        function checkCollision(rect1, rect2) {
+            return rect1.x < rect2.x + rect2.width &&
+                   rect1.x + rect1.width > rect2.x &&
+                   rect1.y < rect2.y + rect2.height &&
+                   rect1.y + rect1.height > rect2.y;
+        }
+        
+        function createParticles(x, y, color) {
+            for (let i = 0; i < 10; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 4,
+                    vy: (Math.random() - 0.5) * 4,
+                    life: 20,
+                    color: color
+                });
+            }
+        }
+        
+        function updateHUD() {
+            document.getElementById('goldCount').textContent = score;
+            document.getElementById('distance').textContent = Math.floor(distance);
+            document.getElementById('health').textContent = health;
+        }
+        
+        function gameOver() {
+            gameState = 'gameOver';
+            document.getElementById('finalStats').innerHTML = 
+                `🏆 Toplanan Altın: ${score}<br>📏 Kaçılan Mesafe: ${Math.floor(distance)}m`;
+            document.getElementById('gameOverScreen').style.display = 'block';
+            document.getElementById('hud').style.display = 'none';
+            document.getElementById('controls').style.display = 'none';
+        }
+        
+        // Klavye kontrolleri
+        window.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            e.preventDefault();
+        });
+        
+        window.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+        
+        // Mobil kontroller
+        document.getElementById('leftBtn').addEventListener('touchstart', () => keys['left'] = true);
+        document.getElementById('leftBtn').addEventListener('touchend', () => keys['left'] = false);
+        document.getElementById('rightBtn').addEventListener('touchstart', () => keys['right'] = true);
+        document.getElementById('rightBtn').addEventListener('touchend', () => keys['right'] = false);
+        document.getElementById('jumpBtn').addEventListener('touchstart', () => keys['jump'] = true);
+        document.getElementById('jumpBtn').addEventListener('touchend', () => keys['jump'] = false);
+        
+        // Mouse ile de kontrol
+        document.getElementById('leftBtn').addEventListener('mousedown', () => keys['left'] = true);
+        document.getElementById('leftBtn').addEventListener('mouseup', () => keys['left'] = false);
+        document.getElementById('rightBtn').addEventListener('mousedown', () => keys['right'] = true);
+        document.getElementById('rightBtn').addEventListener('mouseup', () => keys['right'] = false);
+        document.getElementById('jumpBtn').addEventListener('mousedown', () => keys['jump'] = true);
+        document.getElementById('jumpBtn').addEventListener('mouseup', () => keys['jump'] = false);
+    </script>
+</body>
+</html>
